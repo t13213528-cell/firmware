@@ -1,6 +1,28 @@
 #include "core/main_menu.h"
 #include <globals.h>
 
+/*
+ * DUAL nRF24L01 WIRING - ESP32-S3-DevKitC-1u N16R8 / OSOYOO 44-Pin
+ *
+ * Signal       nRF24 #1 (FSPI/Core 0)   nRF24 #2 (HSPI/Core 1)   ESP32-S3 pin
+ * -----------  -----------------------  ------------------------  ------------
+ * VCC          3.3 V                    3.3 V                     3V3
+ * GND          GND                      GND                       GND
+ * SCK          SCK                      SCK                       GPIO12 / GPIO4
+ * MOSI         MOSI                     MOSI                      GPIO14 / GPIO6
+ * MISO         MISO                     MISO                      GPIO13 / GPIO5
+ * CE           CE                       CE                        GPIO10 / GPIO7
+ * CSN          CSN                      CSN                       GPIO11 / GPIO8
+ *
+ * Both modules require a stable 3.3 V supply with local 10 uF + 100 nF bypass
+ * capacitors. Do not share VCC directly from a weak USB rail. GND is common.
+ * Each radio uses an independent SPI controller and separate CE/CSN pins.
+ *
+ * Existing board peripherals (not to be reassigned):
+ * TFT MOSI=18, MISO=38, SCK=21, CS=15, DC=17, RST=16, BL=39
+ * Touch MOSI=42, MISO=43, SCK=40, CS=41, IRQ=44
+ */
+
 #include "core/bus_HAL.h"
 #include "core/powerSave.h"
 #include "core/ram_profile.h"
@@ -171,6 +193,7 @@ volatile int tftHeight = TFT_WIDTH;
 #include "core/wifi/webInterface.h"
 #include "core/wifi/wifi_common.h"
 #include "modules/bjs_interpreter/interpreter.h" // for JavaScript interpreter
+#include "modules/NRF24/nrf_common.h"
 #include "modules/others/audio.h"                // for playAudioFile
 #include "modules/rf/rf_utils.h"                 // for initCC1101once
 #include <Wire.h>
@@ -529,6 +552,10 @@ void setup() {
     // so re-apply the stored brightness after that stage completes.
     setBrightness(bruceConfig.bright, false);
     // end of post gpio begin
+
+#if defined(DUAL_NRF24_FSPI_HSPI)
+    startNrf24DualTasks();
+#endif
 
     inputLockInit();
 #if defined(HAS_RESISTIVE_TOUCH)

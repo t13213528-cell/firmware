@@ -14,11 +14,14 @@ enum NRF24_MODE {
 #define CHECK_NRF_BOTH(mode) (mode == NRF_MODE_BOTH)
 
 extern RF24 NRFradio;
+extern RF24 NRF24Radio2;
 extern HardwareSerial NRFSerial; // Uses UART2 for External NRF's
 
 NRF24_MODE nrf_setMode();
 
 bool nrf_start(NRF24_MODE mode);
+
+void startNrf24DualTasks();
 
 void nrf_info();
 #endif

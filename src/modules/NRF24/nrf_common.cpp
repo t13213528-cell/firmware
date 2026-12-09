@@ -2,9 +2,58 @@
 #include "../../core/bus_HAL.h"
 #include "../../core/mykeyboard.h"
 
-RF24 NRFradio(bruceConfigPins.NRF24_bus.io0, bruceConfigPins.NRF24_bus.cs);
+RF24 NRFradio(10, 11);
+RF24 NRF24Radio2(7, 8);
 HardwareSerial NRFSerial = HardwareSerial(2); // Uses UART2 for External NRF's
 SPIClass *NRFSPI;
+SPIClass NRF24FSPI(FSPI);
+SPIClass NRF24HSPI(HSPI);
+
+static TaskHandle_t nrf1TaskHandle = nullptr;
+static TaskHandle_t nrf2TaskHandle = nullptr;
+
+static void nrf1Task(void *parameter) {
+    pinMode(11, OUTPUT);
+    digitalWrite(11, HIGH);
+    pinMode(10, OUTPUT);
+    digitalWrite(10, LOW);
+    NRF24FSPI.begin(12, 13, 14, 11);
+    if (NRFradio.begin(&NRF24FSPI, rf24_gpio_pin_t(10), rf24_gpio_pin_t(11))) {
+        NRFradio.powerDown();
+        Serial.println("nRF24 #1 initialized on FSPI/Core 0");
+    } else {
+        Serial.println("nRF24 #1 not detected on FSPI");
+    }
+
+    while (true) { vTaskDelay(pdMS_TO_TICKS(100)); }
+}
+
+static void nrf2Task(void *parameter) {
+    pinMode(8, OUTPUT);
+    digitalWrite(8, HIGH);
+    pinMode(7, OUTPUT);
+    digitalWrite(7, LOW);
+    NRF24HSPI.begin(4, 5, 6, 8);
+    if (NRF24Radio2.begin(&NRF24HSPI, rf24_gpio_pin_t(7), rf24_gpio_pin_t(8))) {
+        NRF24Radio2.powerDown();
+        Serial.println("nRF24 #2 initialized on HSPI/Core 1");
+    } else {
+        Serial.println("nRF24 #2 not detected on HSPI");
+    }
+
+    while (true) { vTaskDelay(pdMS_TO_TICKS(100)); }
+}
+
+void startNrf24DualTasks() {
+#if defined(ARDUINO_ARCH_ESP32)
+    if (nrf1TaskHandle == nullptr) {
+        xTaskCreatePinnedToCore(nrf1Task, "NRF24_FSPI_Core0", 4096, nullptr, 2, &nrf1TaskHandle, 0);
+    }
+    if (nrf2TaskHandle == nullptr) {
+        xTaskCreatePinnedToCore(nrf2Task, "NRF24_HSPI_Core1", 4096, nullptr, 2, &nrf2TaskHandle, 1);
+    }
+#endif
+}
 
 void nrf_info() {
     tft.fillScreen(bruceConfig.bgColor);
@@ -52,8 +101,13 @@ bool nrf_start(NRF24_MODE mode) {
     digitalWrite(bruceConfigPins.NRF24_bus.io0, LOW);
     delay(5); // Let pins settle before SPI traffic
 
+#if defined(DUAL_NRF24_FSPI_HSPI)
+    NRFSPI = &NRF24FSPI;
+    NRF24FSPI.begin(12, 13, 14, 11);
+#else
     NRFSPI =
         acquireSPIBus(bruceConfigPins.NRF24_bus.sck, bruceConfigPins.NRF24_bus.miso, bruceConfigPins.NRF24_bus.mosi);
+#endif
     if (!NRFSPI) {
         Serial.println("No hardware SPI bus available for NRF24, falling back to default SPI");
         NRFSPI = &SPI;

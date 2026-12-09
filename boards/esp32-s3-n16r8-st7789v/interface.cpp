@@ -30,6 +30,13 @@ void _setup_gpio() {
     bruceConfigPins.irRx = -1;
     bruceConfigPins.rotation = 1;
     bruceConfigPins.badusb_bus = {(gpio_num_t)-1, (gpio_num_t)-1}; // rx, tx (none available)
+    bruceConfigPins.NRF24_bus = {
+        (gpio_num_t)12, // SCK
+        (gpio_num_t)13, // MISO
+        (gpio_num_t)14, // MOSI
+        (gpio_num_t)10, // CE
+        (gpio_num_t)11  // CSN
+    };
     bruceConfigPins.SDCARD_bus = {
         (gpio_num_t)21, (gpio_num_t)38, (gpio_num_t)18, (gpio_num_t)-1
     }; // sck,miso,mosi,cs
